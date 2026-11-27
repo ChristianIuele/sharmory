@@ -14,7 +14,7 @@ cmd_open() {
   while true; do
     # $editor SENZA virgolette: con EDITOR="code --wait" deve espandersi in due parole
     # shellcheck disable=SC2086
-    $editor "$work"
+    $editor "$work" || die "l'editor è uscito con errore: file NON modificato"
     if cmp -s -- "$file" "$work"; then echo "Nessuna modifica."; return 0; fi
     # subshell: cmd_check imposta un suo trap EXIT che sostituirebbe il nostro
     if ( cmd_check "$work" ); then break; fi
