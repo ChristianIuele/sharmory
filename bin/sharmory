@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# sharmory — shell armory: snippet e comandi per tmux, mai auto-eseguiti.
+set -euo pipefail
+
+# Cartella reale della repo, anche se invocato via symlink
+# (~/.local/bin/sharmory -> <repo>/bin/sharmory): readlink -f segue i link.
+SHARMORY_ROOT="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+export SHARMORY_ROOT
+
+# shellcheck source=../lib/common.sh
+source "$SHARMORY_ROOT/lib/common.sh"
+
+# Ogni lib/cmd_<nome>.sh definisce la funzione cmd_<nome>.
+# Aggiungere un comando = aggiungere un file: nessun case da modificare.
+for f in "$SHARMORY_ROOT"/lib/cmd_*.sh; do
+  # shellcheck source=/dev/null
+  source "$f"
+done
+
+cmd_help() {
+  cat <<'EOF'
+sharmory — shell armory
+
+Uso: sharmory <comando> [argomenti]
+
+  pick [PANE_ID]        selettore fzf; inietta il comando nel pane SENZA Enter
+  add [DESCR COMANDO]   aggiunge uno snippet (interattivo senza argomenti)
+  rm [PATTERN]          rimuove uno snippet (alias: remove)
+  check [-q] [FILE|-]   valida il file degli snippet
+  help                  questo messaggio
+EOF
+  printf '\nFile dati: %s\n' "$(sharmory_data_file)"
+}
+
+name="${1:-help}"
+shift || true                                   # senza argomenti shift fallirebbe sotto set -e
+fn="cmd_${name//-/_}"
+if declare -F "$fn" >/dev/null; then
+  "$fn" "$@"
+else
+  die "comando sconosciuto: $name (prova: sharmory help)"
+fi

@@ -1,0 +1,105 @@
+# lib/common.sh — funzioni condivise. Si include con `source`.
+# Non imposta opzioni di shell (set -e ecc.): è compito del chiamante.
+
+# --- Dati -------------------------------------------------------------------
+# Risoluzione del file degli snippet, in ordine:
+#   1) $SHARMORY_FILE            override esplicito
+#   2) ~/.config/sharmory/snippets.txt   (XDG), se esiste
+#   3) ~/.payloads.txt           il tuo file attuale (compatibilità)
+#   4) il percorso XDG           per i nuovi utenti, dove verrà creato
+sharmory_data_file() {
+  local xdg="${XDG_CONFIG_HOME:-$HOME/.config}/sharmory/snippets.txt"
+  local legacy="$HOME/.payloads.txt"
+  if   [[ -n "${SHARMORY_FILE:-}" ]]; then printf '%s\n' "$SHARMORY_FILE"
+  elif [[ -e "$xdg" ]];               then printf '%s\n' "$xdg"
+  elif [[ -e "$legacy" ]];            then printf '%s\n' "$legacy"
+  else                                     printf '%s\n' "$xdg"
+  fi
+}
+
+# --- Messaggi ---------------------------------------------------------------
+# Da `run-shell` lo stderr non si vede: se la UI è tmux, avvisa anche nella status bar.
+die() {
+  printf 'sharmory: %s\n' "$*" >&2
+  if [[ -n "${TMUX:-}" && "${SHARMORY_UI:-}" == tmux ]]; then
+    tmux display-message "sharmory: $*" || true
+  fi
+  exit 1
+}
+
+# --- Parsing ----------------------------------------------------------------
+# Toglie spazi iniziali e finali (puro bash, nessun processo esterno)
+trim() {
+  local s="$1"
+  s="${s#"${s%%[![:space:]]*}"}"
+  s="${s%"${s##*[![:space:]]}"}"
+  printf '%s' "$s"
+}
+
+# Righe "attive" di un file: niente commenti né righe vuote
+active_lines() { grep -Ev '^[[:space:]]*(#|$)' "$1" || true; }
+
+# Da "Titolo ::: comando" (stdin) stampa solo il comando.
+# index() trova la PRIMA occorrenza di ":::" (sed è greedy e sbaglierebbe
+# se il comando contenesse a sua volta ":::").
+extract_cmd() {
+  awk '{
+    i = index($0, ":::")
+    if (i) {
+      s = substr($0, i + 3)
+      sub(/^[[:space:]]+/, "", s)
+      sub(/[[:space:]]+$/, "", s)
+      print s
+    }
+  }'
+}
+
+# --- Iniezione: IL punto critico per la sicurezza -----------------------------
+# Elimina TUTTI i caratteri di controllo tranne il TAB, newline compreso.
+# Con `send-keys -l`, \r e \n verrebbero digitati come Enter = esecuzione.
+sanitize_cmd() { LC_ALL=C tr -d '\000-\010\012-\037\177'; }
+
+# L'invariante "mai Enter" vive SOLO qui, ed è coperto da tests/no_enter.sh.
+inject_to_pane() {
+  local pane="$1" cmd
+  cmd="$(printf '%s' "$2" | sanitize_cmd)"
+  [[ -n "$cmd" ]] || return 1
+  tmux send-keys -t "$pane" -l -- "$cmd"
+}
+
+# --- Scrittura sicura dei dati ------------------------------------------------
+# XDG_STATE_HOME = stato dell'applicazione (né config né cache): qui i backup.
+sharmory_state_dir() { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/sharmory"; }
+
+# Copia il file dati in backups/ con timestamp e tiene solo gli ultimi N (default 30).
+# I dati possono contenere IP e credenziali di lab: umask 077 = leggibili solo da te.
+backup_data() {
+  local file="$1" dir keep="${SHARMORY_BACKUPS:-30}"
+  [[ -s "$file" ]] || return 0                  # niente da salvare se non esiste/è vuoto
+  dir="$(sharmory_state_dir)/backups"
+  (
+    umask 077
+    mkdir -p -- "$dir"
+    cp -- "$file" "$dir/snippets-$(date +%Y%m%d-%H%M%S-%N).txt"
+  )
+  # Potatura: i nomi contengono il timestamp, quindi `sort -r` = dal più recente.
+  # tail -n +K+1 salta i primi K; xargs -r non esegue nulla se non resta niente.
+  printf '%s\n' "$dir"/snippets-*.txt | sort -r | tail -n +"$((keep + 1))" | xargs -r rm --
+}
+
+# atomic_replace <destinazione>   (nuovo contenuto su stdin)
+#  - readlink -f: se il file dati è un symlink (repo dotfiles) scriviamo ATTRAVERSO
+#    il link, senza sostituirlo con un file normale (il bug di `mv` del vecchio rm)
+#  - il file temporaneo sta nella STESSA cartella: mv diventa un rename() sullo
+#    stesso filesystem, quindi atomico: o vedi il file vecchio o quello nuovo
+#  - mantiene i permessi del file originale (600 se nuovo)
+atomic_replace() {
+  local dest tmp mode
+  dest="$(readlink -f -- "$1")"
+  mkdir -p -- "$(dirname -- "$dest")"
+  mode="$(stat -c %a -- "$dest" 2>/dev/null || echo 600)"
+  tmp="$(mktemp "$dest.XXXXXX")"
+  cat > "$tmp" || { rm -f -- "$tmp"; return 1; }
+  chmod "$mode" "$tmp"
+  mv -- "$tmp" "$dest"
+}
