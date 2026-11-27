@@ -28,7 +28,7 @@ cmd_check() {
 
   # Passata 2: struttura e avvisi
   local awk_rc=0
-  awk -v quiet="$quiet" -v ctl_errors="$ctl_errors" '
+  awk -v quiet="$quiet" -v ctl_errors="$ctl_errors" -v maxtitle="${SHARMORY_MAX_TITLE:-90}" '
     function err(n, m)  { printf "ERRORE riga %d: %s\n", n, m; e++ }
     function warn(n, m) { printf "AVVISO riga %d: %s\n", n, m; w++ }
 
@@ -49,6 +49,7 @@ cmd_check() {
 
       if (d in sd) warn(NR, "descrizione duplicata (già alla riga " sd[d] ")"); else sd[d] = NR
       if (c in sc) warn(NR, "comando duplicato (già alla riga " sc[c] ")");     else sc[c] = NR
+      if (length(d) > maxtitle + 0) warn(NR, "titolo di " length(d) " caratteri (soglia " maxtitle "): sarà troncato nel popup")
 
       # Euristica: apici dispari = probabile quote non chiusa (può dare falsi allarmi)
       t = c; sq = gsub("\047", "", t)

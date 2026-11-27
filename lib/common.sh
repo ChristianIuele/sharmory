@@ -127,3 +127,11 @@ select_snippet() {
   picked="$(printf '%s\n' "$pool" | fzf --height 40% --reverse --border --prompt='sharmory> ')" || return 3
   printf '%s\n' "$picked"
 }
+
+# Evidenzia i placeholder <NOME> in giallo grassetto (ANSI). Serve SOLO alla
+# visualizzazione (preview): non entra mai nel comando iniettato.
+# L'ESC viene inserito come carattere vero ($'\033'): funziona con qualunque sed.
+highlight_placeholders() {
+  local esc=$'\033'
+  sed -E "s/<[A-Za-z0-9_.-]+>/${esc}[1;33m&${esc}[0m/g"
+}

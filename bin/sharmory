@@ -28,6 +28,7 @@ Uso: sharmory <comando> [argomenti]
   rm [PATTERN]          rimuove uno snippet (alias: remove)
   edit [PATTERN]        modifica uno snippet (titolo e comando precompilati)
   open                  apre il file intero nell'editor, valida prima di salvare
+  tags                  elenca i tag usati e quante volte
   check [-q] [FILE|-]   valida il file degli snippet
   help                  questo messaggio
 EOF
