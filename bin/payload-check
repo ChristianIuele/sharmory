@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# payload-check — valida ~/.payloads.txt (o stdin se l'argomento è "-")
+#
+# Uso:   payload-check [-q] [FILE|-]
+#   -q   silenzioso: niente riepilogo, solo errori/avvisi
+# Exit:  0 = nessun errore (gli avvisi non bloccano) | 1 = errori | 2 = file illeggibile
+set -euo pipefail
+
+quiet=0
+if [[ "${1:-}" == "-q" ]]; then quiet=1; shift; fi
+SRC="${1:-${PAYLOAD_FILE:-$HOME/.payloads.txt}}"
+
+# Copia in un file temporaneo: stdin si può leggere una volta sola, ma
+# facciamo due passate (grep + awk). trap = pulizia garantita all'uscita.
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+if [[ "$SRC" == "-" ]]; then
+  cat > "$tmp"
+else
+  [[ -r "$SRC" ]] || { echo "payload-check: non riesco a leggere $SRC" >&2; exit 2; }
+  cp -- "$SRC" "$tmp"
+fi
+
+# --- Passata 1: caratteri di controllo --------------------------------------
+# \x01-\x08, \x0B-\x1F, \x7F (TAB \x09 escluso). Un \r (file CRLF) o un ESC
+# verrebbero "digitati" da send-keys come tasti veri: \r = Enter = esecuzione.
+ctl_errors=0
+while IFS= read -r n; do
+  echo "ERRORE riga $n: carattere di controllo (CR/ESC/...) — verrebbe digitato come tasto"
+  ctl_errors=$((ctl_errors + 1))   # NB: ((x++)) con set -e esce se il risultato è 0
+done < <(grep -nP '[\x01-\x08\x0B-\x1F\x7F]' "$tmp" | cut -d: -f1 || true)
+
+# --- Passata 2: struttura e avvisi ------------------------------------------
+awk_rc=0
+awk -v quiet="$quiet" -v ctl_errors="$ctl_errors" '
+  function err(n, m)  { printf "ERRORE riga %d: %s\n", n, m; e++ }
+  function warn(n, m) { printf "AVVISO riga %d: %s\n", n, m; w++ }
+
+  /^[[:space:]]*(#|$)/ { next }            # commenti e righe vuote: ignorati
+
+  {
+    valid++
+    i = index($0, ":::")                   # PRIMA occorrenza del separatore
+    if (!i) { err(NR, "separatore \":::\" mancante"); next }
+
+    d = substr($0, 1, i - 1);  c = substr($0, i + 3)
+    sub(/^[[:space:]]+/, "", d); sub(/[[:space:]]+$/, "", d)
+    sub(/^[[:space:]]+/, "", c); sub(/[[:space:]]+$/, "", c)
+
+    if (d == "") err(NR, "descrizione vuota")
+    if (c == "") err(NR, "comando vuoto")
+    if (d == "" || c == "") next
+
+    if (d in sd) warn(NR, "descrizione duplicata (già alla riga " sd[d] ")"); else sd[d] = NR
+    if (c in sc) warn(NR, "comando duplicato (già alla riga " sc[c] ")");     else sc[c] = NR
+
+    # Euristica: apici dispari = probabile quote non chiusa (può dare falsi allarmi)
+    t = c; sq = gsub("\047", "", t)        # \047 = apice singolo
+    t = c; dq = gsub("\"",   "", t)
+    if (sq % 2) warn(NR, "numero dispari di apici singoli (quote non chiusa?)")
+    if (dq % 2) warn(NR, "numero dispari di apici doppi (quote non chiusa?)")
+  }
+
+  END {
+    total_errors = e + ctl_errors
+    if (!quiet) printf "%d righe controllate: %d errori, %d avvisi\n", valid, total_errors, w + 0
+    exit (total_errors > 0)
+  }
+
+' "$tmp" || awk_rc=$?
+
+(( ctl_errors == 0 && awk_rc == 0 )) || exit 1

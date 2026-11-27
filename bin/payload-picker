@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# payload-picker — selettore di snippet per tmux (fzf-tmux + send-keys)
+#
+# Uso:    payload-picker [PANE_ID]
+# Legge:  ~/.payloads.txt  (override con PAYLOAD_FILE=/altro/file)
+# Fa:     popup fzf -> estrae il comando -> lo "digita" nel pane SENZA Enter.
+
+# -e: esci al primo errore | -u: variabili non definite = errore
+# -o pipefail: una pipeline fallisce se fallisce un qualsiasi suo stadio
+set -euo pipefail
+
+PAYLOAD_FILE="${PAYLOAD_FILE:-$HOME/.payloads.txt}"
+TARGET_PANE="${1:-}"   # passato da tmux.conf come '#{pane_id}'
+
+# Messaggio d'errore nella status bar di tmux (nel popup/run-shell stderr non si vede)
+die() { tmux display-message "payload-picker: $*"; exit 1; }
+
+# --- Controlli preliminari --------------------------------------------------
+[[ -r "$PAYLOAD_FILE" ]]          || die "non riesco a leggere $PAYLOAD_FILE"
+command -v fzf-tmux >/dev/null    || die "fzf-tmux mancante (sudo apt install fzf)"
+
+# Fallback: se non ci è stato passato un pane, usa quello attivo del client
+[[ -n "$TARGET_PANE" ]] || TARGET_PANE="$(tmux display-message -p '#{pane_id}')"
+
+# --- 1) Selezione -----------------------------------------------------------
+# grep -Ev: scarta righe vuote e commenti
+# fzf-tmux -p 80%,60%: popup flottante (richiede tmux >= 3.2)
+# --delimiter ':::' : serve solo per {2..} nel preview (campi dal 2° in poi)
+# --preview: mostra il comando completo e a capo, così lo leggi per intero
+# `|| exit 0`: Esc / Ctrl-C in fzf restituiscono != 0, non è un errore
+selected="$(
+  grep -Ev '^[[:space:]]*(#|$)' "$PAYLOAD_FILE" \
+    | fzf-tmux -p 80%,60% \
+        --reverse \
+        --prompt 'payload> ' \
+        --delimiter ':::' \
+        --with-nth 1 \
+        --exact \
+        --preview 'printf "%s\n" {2..}' \
+        --preview-window 'down,4,wrap'
+)" || exit 0
+
+# --- 2) Estrazione del comando ---------------------------------------------
+# Perché awk+index() e non sed: index() trova la PRIMA occorrenza di ":::"
+# (sed è greedy e si rompe se il comando contiene a sua volta ":::").
+# Poi togliamo gli spazi a inizio/fine.
+cmd="$(
+  printf '%s\n' "$selected" \
+    | awk '{
+        i = index($0, ":::")
+        if (i) {
+          s = substr($0, i + 3)
+          sub(/^[[:space:]]+/, "", s)
+          sub(/[[:space:]]+$/, "", s)
+          print s
+        }
+      }' \
+    | LC_ALL=C tr -d '\000-\010\013-\037\177'
+)"
+# ^ SICUREZZA: tr elimina i caratteri di controllo (tranne TAB). Un solo \r
+#   (file salvato con CRLF) o un ESC verrebbero inviati come tasti reali:
+#   \r = Enter = esecuzione automatica. Qui lo impediamo a monte.
+
+[[ -n "$cmd" ]] || die "riga selezionata senza comando valido"
+
+# --- 3) Iniezione -----------------------------------------------------------
+# -t "$TARGET_PANE" : pane di destinazione esplicito
+# -l                : LITERAL, il testo è digitato carattere per carattere e
+#                     non interpretato come nome di tasto (es. "Enter", "C-m")
+# --                : fine opzioni (un comando che inizia con "-" non rompe nulla)
+# NESSUN Enter finale: il payload resta nel prompt, lo revisioni tu.
+tmux send-keys -t "$TARGET_PANE" -l -- "$cmd"
