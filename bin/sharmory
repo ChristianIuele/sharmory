@@ -26,6 +26,8 @@ Uso: sharmory <comando> [argomenti]
   pick [PANE_ID]        selettore fzf; inietta il comando nel pane SENZA Enter
   add [DESCR COMANDO]   aggiunge uno snippet (interattivo senza argomenti)
   rm [PATTERN]          rimuove uno snippet (alias: remove)
+  edit [PATTERN]        modifica uno snippet (titolo e comando precompilati)
+  open                  apre il file intero nell'editor, valida prima di salvare
   check [-q] [FILE|-]   valida il file degli snippet
   help                  questo messaggio
 EOF

@@ -3,32 +3,13 @@
 #      sharmory rm PATTERN    (testo letterale, non regex)
 
 cmd_rm() {
-  local file query matches target ans new before after
+  local file target ans new before after rc=0
+  (( $# <= 1 )) || { echo "Uso: sharmory rm [PATTERN]" >&2; return 2; }
   file="$(sharmory_data_file)"
   [[ -s "$file" ]] || die "file $file vuoto o inesistente"
 
-  # --- Selezione ---
-  # `|| true` sulle selezioni fzf: con Esc fzf esce con 130 e, sotto set -e, lo
-  # script moriva in silenzio senza stampare "Annullato." (bug del vecchio rm).
-  case $# in
-    0)
-      command -v fzf >/dev/null || die "fzf non installato: passa un pattern come argomento"
-      target="$(active_lines "$file" | fzf --height 40% --reverse --border --prompt='Elimina> ')" || true
-      ;;
-    1)
-      query="$1"
-      # -F = testo letterale (con la regex, un "[" nella query rompeva la ricerca)
-      matches="$(active_lines "$file" | grep -iF -- "$query" || true)"
-      [[ -n "$matches" ]] || die "nessuno snippet contiene: '$query'"
-      if (( $(printf '%s\n' "$matches" | wc -l) > 1 )); then
-        command -v fzf >/dev/null || { printf '%s\n' "$matches" >&2; die "più corrispondenze: sii più specifico"; }
-        target="$(printf '%s\n' "$matches" | fzf --height 40% --reverse --border --prompt='Più risultati> ')" || true
-      else
-        target="$matches"
-      fi
-      ;;
-    *) echo "Uso: sharmory rm [PATTERN]" >&2; return 2 ;;
-  esac
+  target="$(select_snippet "$file" "${1:-}")" || rc=$?
+  case $rc in 0) ;; 3) echo "Annullato."; return 0 ;; *) return "$rc" ;; esac
 
   [[ -n "${target:-}" ]] || { echo "Annullato."; return 0; }
 

@@ -103,3 +103,27 @@ atomic_replace() {
   chmod "$mode" "$tmp"
   mv -- "$tmp" "$dest"
 }
+
+# select_snippet <file> [PATTERN]
+# Stampa la riga scelta. Exit: 0 = scelta | 3 = annullato | 1 = errore (messaggio su stderr)
+# Senza PATTERN: fzf su tutte le righe. Con PATTERN: filtro letterale (-F, senza maiuscole);
+# una sola corrispondenza = restituita direttamente, più d'una = fzf sul sottoinsieme.
+select_snippet() {
+  local file="$1" query="${2:-}" pool picked
+  pool="$(active_lines "$file")"
+  [[ -n "$pool" ]] || { echo "sharmory: nessuno snippet nel file" >&2; return 1; }
+
+  if [[ -n "$query" ]]; then
+    pool="$(printf '%s\n' "$pool" | grep -iF -- "$query" || true)"
+    [[ -n "$pool" ]] || { echo "sharmory: nessuno snippet contiene: '$query'" >&2; return 1; }
+    if (( $(printf '%s\n' "$pool" | wc -l) == 1 )); then
+      printf '%s\n' "$pool"; return 0
+    fi
+  fi
+
+  command -v fzf >/dev/null \
+    || { printf '%s\n' "$pool" >&2; echo "sharmory: fzf non installato: sii più specifico" >&2; return 1; }
+  # fzf esce !=0 con Esc/Ctrl-C: lo traduciamo nel nostro codice "annullato" (3)
+  picked="$(printf '%s\n' "$pool" | fzf --height 40% --reverse --border --prompt='sharmory> ')" || return 3
+  printf '%s\n' "$picked"
+}
