@@ -1,6 +1,6 @@
 # sharmory
 
-<p align="center"><img src="assets/logo.svg" width="200" alt="sharmory"></p>
+<p align="center"><img src="assets/logo.svg" width="100%" alt="ShArmory"></p>
 
 **L'armeria della tua shell.** Un gestore di snippet per tmux: scegli un comando da un popup `fzf` e finisce nel prompt **senza essere eseguito**. Lo rivedi, completi i `<PLACEHOLDER>` e premi Invio tu.
 
