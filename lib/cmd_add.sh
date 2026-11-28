@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_add.sh — aggiunge "[TAG][TAG] Descrizione ::: comando" con validazione e conferma
 
 cmd_add() {

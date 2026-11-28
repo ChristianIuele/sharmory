@@ -1,0 +1,21 @@
+# sharmory — snippet di esempio.   Formato:  [TAG][TAG] Titolo ::: comando
+# Righe vuote e righe che iniziano con # sono ignorate.
+# Sostituisci i <PLACEHOLDER> prima di premere Invio: il comando non parte da solo.
+
+[RECON][NMAP] Scan completo TCP ::: nmap -p- --min-rate 5000 -T4 -oN full_<IP>.txt <IP>
+[RECON][NMAP] Servizi e script di default ::: nmap -sC -sV -p <PORTS> -oN svc_<IP>.txt <IP>
+[RECON][WEB] Gobuster: directory ::: gobuster dir -u http://<IP> -w <WORDLIST> -x php,txt,html
+[WEB] Header HTTP di una pagina ::: curl -sI http://<IP>/
+[SMB] Elenco share anonimo ::: smbclient -L //<IP>/ -N
+[BRUTE][SSH] Hydra su SSH ::: hydra -l <USER> -P <WORDLIST> ssh://<IP> -t 4
+[SHELL] Listener netcat ::: nc -lvnp <PORT>
+[SHELL][LINUX] Stabilizza la TTY ::: python3 -c 'import pty; pty.spawn("/bin/bash")'
+[XFER] Server HTTP temporaneo ::: python3 -m http.server <PORT>
+[PRIVESC][LINUX] Permessi sudo ::: sudo -l
+[PRIVESC][LINUX] Binari SUID ::: find / -perm -4000 -type f 2>/dev/null
+[PRIVESC][WINDOWS] Privilegi dell'utente ::: whoami /priv
+[WINDOWS] Informazioni di sistema ::: systeminfo
+[LINUX][NET] Porte in ascolto ::: ss -tulpn
+[LINUX] Spazio su disco per cartella ::: du -h --max-depth=1 <DIR> | sort -h
+[GIT] Log compatto a grafo ::: git log --oneline --graph --decorate --all
+[DOCKER] Container in esecuzione ::: docker ps --format 'table {{.Names}}\t{{.Status}}'

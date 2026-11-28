@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_open.sh — apre l'intero file nell'editor; salva SOLO se la validazione passa
 
 cmd_open() {

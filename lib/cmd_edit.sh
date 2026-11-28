@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_edit.sh — modifica uno snippet: tre prompt come add (Tag, Descrizione, Comando)
 
 cmd_edit() {

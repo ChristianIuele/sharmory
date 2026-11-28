@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_pick.sh — selettore fzf in popup tmux + iniezione senza Enter
 
 cmd_pick() {

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Test di add/edit con i tag: i prompt sono pilotati da stdin (nessuna tastiera).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

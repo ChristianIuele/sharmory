@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Regressione del vincolo di sicurezza: l'iniezione NON deve mai eseguire il comando.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

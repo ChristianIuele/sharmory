@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Test di colorize_tags: colora i tag senza alterare il testo ne' il comando.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

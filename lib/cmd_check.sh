@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_check.sh — valida il file degli snippet (o stdin con "-")
 # Exit: 0 = nessun errore (gli avvisi non bloccano) | 1 = errori | 2 = file illeggibile
 

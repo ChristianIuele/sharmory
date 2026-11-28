@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_rm.sh — rimuove uno snippet in modo sicuro
 # Uso: sharmory rm            (selezione interattiva con fzf)
 #      sharmory rm PATTERN    (testo letterale, non regex)

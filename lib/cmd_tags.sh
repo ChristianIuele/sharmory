@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/cmd_tags.sh — elenca i tag usati e quante volte
 # Con piu' tag per riga la somma dei conteggi puo' superare il numero di snippet.
 

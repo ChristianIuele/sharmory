@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # lib/common.sh — funzioni condivise. Si include con `source`.
 # Non imposta opzioni di shell (set -e ecc.): è compito del chiamante.
 

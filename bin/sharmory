@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # sharmory — shell armory: snippet e comandi per tmux, mai auto-eseguiti.
 set -euo pipefail
 

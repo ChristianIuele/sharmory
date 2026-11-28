@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Test delle operazioni sui dati: add, rm, open, check, tags, backup, symlink.
 # Lavora SOLO su file temporanei: i tuoi dati veri non vengono mai toccati.
 # (edit non e' coperto: richiede un terminale interattivo)
