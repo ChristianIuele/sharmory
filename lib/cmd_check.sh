@@ -7,8 +7,7 @@ cmd_check() {
   local src="${1:-$(sharmory_data_file)}"
 
   # Copia temporanea: stdin si legge una volta sola, ma facciamo due passate.
-  # trap con virgolette DOPPIE: $tmp si espande ora. Con le singole si
-  # espanderebbe all'uscita, quando la variabile locale non esiste più (set -u).
+  # trap con virgolette DOPPIE: $tmp si espande ora, non all'uscita.
   local tmp
   tmp="$(mktemp)"
   trap "rm -f '$tmp'" EXIT
@@ -23,12 +22,12 @@ cmd_check() {
   local ctl_errors=0 n
   while IFS= read -r n; do
     echo "ERRORE riga $n: carattere di controllo (CR/ESC/...) — verrebbe digitato come tasto"
-    ctl_errors=$((ctl_errors + 1))          # ((x++)) con set -e esce se il risultato è 0
+    ctl_errors=$((ctl_errors + 1))
   done < <(grep -nP '[\x01-\x08\x0B-\x1F\x7F]' "$tmp" | cut -d: -f1 || true)
 
   # Passata 2: struttura e avvisi
   local awk_rc=0
-  awk -v quiet="$quiet" -v ctl_errors="$ctl_errors" -v maxtitle="${SHARMORY_MAX_TITLE:-90}" '
+  awk -v quiet="$quiet" -v ctl_errors="$ctl_errors" -v maxtitle="${SHARMORY_MAX_TITLE:-90}" "$AWK_TAGLIB"'
     function err(n, m)  { printf "ERRORE riga %d: %s\n", n, m; e++ }
     function warn(n, m) { printf "AVVISO riga %d: %s\n", n, m; w++ }
 
@@ -49,7 +48,21 @@ cmd_check() {
 
       if (d in sd) warn(NR, "descrizione duplicata (già alla riga " sd[d] ")"); else sd[d] = NR
       if (c in sc) warn(NR, "comando duplicato (già alla riga " sc[c] ")");     else sc[c] = NR
-      if (length(d) > maxtitle + 0) warn(NR, "titolo di " length(d) " caratteri (soglia " maxtitle "): sarà troncato nel popup")
+
+      # Titolo troppo lungo: nel popup viene troncato (mawk conta byte, non caratteri)
+      tlen = length(d)
+      if (tlen > maxtitle + 0) warn(NR, "titolo di " tlen " caratteri (soglia " maxtitle "): sarà troncato nel popup")
+
+      # Tag: maiuscolo, senza ripetizioni, e niente parentesi iniziali che non siano tag
+      split("", tg)
+      nt = parse_tags(d, tg)
+      split("", seen)
+      for (k = 1; k <= nt; k++) {
+        u = toupper(tg[k])
+        if (tg[k] != u) warn(NR, "tag [" tg[k] "] non in maiuscolo (convenzione: [" u "])")
+        if (u in seen) warn(NR, "tag [" u "] ripetuto nella stessa riga"); else seen[u] = 1
+      }
+      if (substr(TITLE_REST, 1, 1) == "[") warn(NR, "parentesi quadre iniziali che non formano un tag valido (ammessi: lettere, cifre, _ . + -)")
 
       # Euristica: apici dispari = probabile quote non chiusa (può dare falsi allarmi)
       t = c; sq = gsub("\047", "", t)

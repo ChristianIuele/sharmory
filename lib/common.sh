@@ -149,3 +149,75 @@ load_cmd() {
   # shellcheck source=/dev/null
   source "$file"
 }
+
+# --- Tag: UNICA definizione di cosa e' un tag -----------------------------------
+# Un tag e' un gruppo [XXX] all'inizio del titolo (anche piu' di uno: [WEB][SQLI]).
+# Caratteri ammessi: lettere, cifre, _ . + -
+#
+# Libreria awk: si antepone a un programma awk con  awk "$AWK_TAGLIB"'...programma...'
+# parse_tags(titolo, out): riempie out[1..n] con i tag iniziali e ritorna n;
+# il resto del titolo (senza tag) resta nella variabile globale TITLE_REST.
+AWK_TAGLIB='
+function parse_tags(title, out,    n, t) {
+  n = 0; t = title
+  sub(/^[[:space:]]+/, "", t)
+  while (match(t, /^\[[A-Za-z0-9_.+-]+\]/)) {
+    out[++n] = substr(t, 2, RLENGTH - 2)
+    t = substr(t, RLENGTH + 1)
+    sub(/^[[:space:]]+/, "", t)
+  }
+  TITLE_REST = t
+  return n
+}
+'
+
+# tags_to_prefix "windows, privesc"  ->  [WINDOWS][PRIVESC]
+# Separatori: virgole, spazi o le stesse parentesi quadre. Maiuscolo, senza doppioni.
+# Tag non valido: messaggio su stderr e return 1 (niente die: gira in una subshell).
+tags_to_prefix() {
+  local s="${1:-}" tok out=""
+  local -A seen=()
+  local -a toks=()
+  s="${s//\[/ }"; s="${s//\]/ }"; s="${s//,/ }"
+  read -ra toks <<< "$s" || true
+  for tok in "${toks[@]}"; do
+    [[ "$tok" =~ ^[A-Za-z0-9_.+-]+$ ]] \
+      || { echo "tag non valido: '$tok' (ammessi: lettere, cifre, _ . + -)" >&2; return 1; }
+    tok="${tok^^}"
+    [[ -n "${seen[$tok]:-}" ]] && continue
+    seen[$tok]=1
+    out+="[$tok]"
+  done
+  printf '%s' "$out"
+}
+
+# split_title "[A][B] Testo"  ->  imposta TITLE_TAGS="A,B" e TITLE_TEXT="Testo"
+# Imposta variabili GLOBALI di proposito: chiamata dentro $(...) le perderebbe.
+split_title() {
+  local t="$1"
+  local -a tags=()
+  while [[ "$t" =~ ^[[:space:]]*\[([A-Za-z0-9_.+-]+)\][[:space:]]* ]]; do
+    tags+=("${BASH_REMATCH[1]}")
+    t="${t:${#BASH_REMATCH[0]}}"
+  done
+  TITLE_TAGS="$(IFS=,; printf '%s' "${tags[*]:-}")"
+  TITLE_TEXT="$t"
+}
+
+# tag_hint <file>  ->  "PRIVESC(9) WINDOWS(8) ..."  (i tag esistenti, dal piu' usato)
+tag_hint() {
+  [[ -r "$1" ]] || return 0
+  active_lines "$1" | awk "$AWK_TAGLIB"'
+    {
+      i = index($0, ":::")
+      split("", tg)
+      n = parse_tags((i ? substr($0, 1, i - 1) : $0), tg)
+      for (k = 1; k <= n; k++) cnt[tg[k]]++
+    }
+    END {
+      sorter = "sort -k1,1nr -k2,2"
+      for (tag in cnt) printf "%d\t%s(%d)\n", cnt[tag], tag, cnt[tag] | sorter
+      close(sorter)
+    }
+  ' | cut -f2 | paste -sd' ' -
+}
