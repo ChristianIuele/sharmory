@@ -4,8 +4,6 @@
 
 **L'armeria della tua shell.** Un gestore di snippet per tmux: scegli un comando da un popup `fzf` e finisce nel prompt **senza essere eseguito**. Lo rivedi, completi i `<PLACEHOLDER>` e premi Invio tu.
 
-Nato per studiare e sostenere esami di ethical hacking, dove servono controllo e consapevolezza, ma adatto a qualsiasi comando che non vuoi riscrivere ogni volta.
-
 ## Perché è diverso
 
 - **Mai auto-esecuzione.** Il comando viene "digitato" nel prompt, senza Invio. L'invariante è testata automaticamente.
