@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Esegue tutti i test: sintassi, operazioni sui dati, vincolo "mai Enter".
+set -euo pipefail
+cd "$(dirname "$0")"
+for t in syntax data_ops no_enter; do
+  echo "== $t"
+  bash "$t.sh"
+done
+echo "TUTTO OK"
