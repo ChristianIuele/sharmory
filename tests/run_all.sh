@@ -2,7 +2,7 @@
 # Esegue tutti i test: sintassi, operazioni sui dati, vincolo "mai Enter".
 set -euo pipefail
 cd "$(dirname "$0")"
-for t in syntax data_ops tags add_edit no_enter; do
+for t in syntax data_ops tags add_edit colors no_enter; do
   echo "== $t"
   bash "$t.sh"
 done

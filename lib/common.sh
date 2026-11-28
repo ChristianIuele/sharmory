@@ -221,3 +221,35 @@ tag_hint() {
     }
   ' | cut -f2 | paste -sd' ' -
 }
+
+# colorize_tags: filtro stdin->stdout. Colora i tag iniziali del titolo con un colore
+# STABILE per tag (somma dei codici dei caratteri: [web] e [WEB] hanno lo stesso colore).
+# Solo per la visualizzazione nel picker: il comando dopo ":::" non viene toccato.
+# NO_COLOR (convenzione no-color.org) la disattiva.
+colorize_tags() {
+  if [[ -n "${NO_COLOR:-}" ]]; then cat; return; fi
+  awk '
+    function color(tag,   k, s) {
+      s = 0
+      for (k = 1; k <= length(tag); k++) s += ord[substr(tag, k, 1)]
+      return pal[s % np + 1]
+    }
+    BEGIN {
+      for (k = 32; k < 127; k++) ord[sprintf("%c", k)] = k
+      np = split("31 32 34 35 36 91 92 94 95 96", pal, " ")
+    }
+    {
+      i = index($0, ":::")
+      if (!i) { print; next }
+      rest = substr($0, 1, i - 1); tail = substr($0, i); out = ""
+      if (match(rest, /^[[:space:]]+/)) { out = substr(rest, 1, RLENGTH); rest = substr(rest, RLENGTH + 1) }
+      while (match(rest, /^\[[A-Za-z0-9_.+-]+\]/)) {
+        tag = substr(rest, 2, RLENGTH - 2)
+        out = out sprintf("\033[%sm[%s]\033[0m", color(toupper(tag)), tag)
+        rest = substr(rest, RLENGTH + 1)
+        if (match(rest, /^[[:space:]]+/)) { out = out substr(rest, 1, RLENGTH); rest = substr(rest, RLENGTH + 1) }
+      }
+      print out rest tail
+    }
+  '
+}

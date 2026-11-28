@@ -10,14 +10,13 @@ cmd_pick() {
   command -v fzf-tmux >/dev/null || die "fzf-tmux mancante (sudo apt install fzf)"
   [[ -n "$pane" ]] || pane="$(tmux display-message -p '#{pane_id}')"
 
-  # Ctrl-/ (o alt-/ se il terminale intercetta Ctrl-/) alterna la vista:
-  #   1    = solo il titolo (default)
-  #   1..  = titolo + comando
-  # In fzf i campi nascosti non sono ricercabili: l'unico modo per cercare nel
-  # comando è mostrarlo. Con più espressioni separate da | l'azione le percorre in ciclo.
+  # --ansi: mostra i tag colorati da colorize_tags (il matching ignora i codici colore).
+  # Ctrl-/ (o alt-/) alterna la vista: 1 = solo titolo, 1.. = titolo + comando.
   selected="$(
     active_lines "$file" \
+      | colorize_tags \
       | fzf-tmux -p 80%,60% \
+          --ansi \
           --reverse \
           --prompt 'sharmory> ' \
           --delimiter ':::' \
