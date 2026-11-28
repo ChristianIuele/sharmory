@@ -1,10 +1,13 @@
-# lib/cmd_edit.sh — modifica uno snippet esistente (titolo e comando precompilati)
+# lib/cmd_edit.sh — modifica uno snippet: tre prompt come add (Tag, Descrizione, Comando)
 
 cmd_edit() {
   load_cmd check
-  local file old desc cmd newline ans new before after rc=0
+  local file old full cmd tags prefix desc hint newline ans new before after rc=0
   (( $# <= 1 )) || { echo "Uso: sharmory edit [PATTERN]" >&2; return 2; }
-  [[ -t 0 ]] || die "edit richiede un terminale interattivo (per modifiche non interattive: sharmory open)"
+  # Senza terminale i valori precompilati (read -i) non funzionano.
+  # SHARMORY_NO_TTY_OK=1 serve solo ai test, che pilotano i prompt da stdin.
+  [[ -t 0 || -n "${SHARMORY_NO_TTY_OK:-}" ]] \
+    || die "edit richiede un terminale interattivo (per modifiche non interattive: sharmory open)"
   file="$(sharmory_data_file)"
   [[ -s "$file" ]] || die "file $file vuoto o inesistente"
 
@@ -12,19 +15,21 @@ cmd_edit() {
   case $rc in 0) ;; 3) echo "Annullato."; return 0 ;; *) return "$rc" ;; esac
   [[ "$old" == *":::"* ]] || die "la riga selezionata non ha ':::': correggila con 'sharmory open'"
 
-  # Stessa semantica di awk/index(): si spezza alla PRIMA occorrenza di ":::"
-  #   ${old%%:::*} = tutto prima della prima occorrenza | ${old#*:::} = tutto dopo
-  desc="$(trim "${old%%:::*}")"
+  full="$(trim "${old%%:::*}")"
   cmd="$(trim "${old#*:::}")"
+  split_title "$full"                         # imposta TITLE_TAGS ("A,B") e TITLE_TEXT
 
-  # read -e -i: readline con testo PRECOMPILATO che modifichi con le frecce,
-  # Ctrl-A/E/K ecc. Così correggi un flag senza riscrivere tutto.
-  read -r -e -p "Descrizione: " -i "$desc" desc
-  read -r -e -p "Comando: "     -i "$cmd"  cmd
+  hint="$(tag_hint "$file")"
+  [[ -z "$hint" ]] || printf 'Tag esistenti: %s\n' "$hint"
+  read -r -e -p "Tag: "         -i "$TITLE_TAGS" tags
+  prefix="$(tags_to_prefix "$tags")" || die "tag non valido: file NON modificato"
+  read -r -e -p "Descrizione: " -i "$TITLE_TEXT" desc
+  read -r -e -p "Comando: "     -i "$cmd"        cmd
   desc="$(trim "$desc")"; cmd="$(trim "$cmd")"
+  [[ -n "$desc" ]] || die "descrizione vuota: file NON modificato"
   [[ "$desc" != *":::"* ]] || die "la descrizione non può contenere ':::'"
 
-  newline="$desc ::: $cmd"
+  newline="${prefix:+$prefix }$desc ::: $cmd"
   [[ "$newline" != "$old" ]] || { echo "Nessuna modifica."; return 0; }
 
   printf '\nPrima:\n  %s\nDopo:\n  %s\n\n' "$old" "$newline"
@@ -34,8 +39,6 @@ cmd_edit() {
   read -r -p "Applicare la modifica? [y/N] " ans
   [[ "$ans" =~ ^[yYsS]$ ]] || { echo "Annullato."; return 0; }
 
-  # Sostituisce la PRIMA riga identica a $old. ENVIRON e non `awk -v`: stesso
-  # motivo del fix di rm (-v interpreta \n e simili).
   new="$(mktemp)"
   trap "rm -f '$new'" EXIT
   O="$old" N="$newline" awk '
@@ -44,7 +47,6 @@ cmd_edit() {
     { print }
   ' "$file" > "$new"
 
-  # Verifica invece di fidarsi: stesso numero di righe E la nuova riga è presente
   before="$(awk 'END { print NR }' "$file")"
   after="$(awk 'END { print NR }' "$new")"
   { (( before == after )) && grep -Fxq -- "$newline" "$new"; } \
