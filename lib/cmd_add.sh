@@ -1,6 +1,7 @@
 # lib/cmd_add.sh — aggiunge "[TAG] Descrizione ::: comando" con validazione e conferma
 
 cmd_add() {
+  load_cmd check
   local file desc cmd tag line ans
   file="$(sharmory_data_file)"
 

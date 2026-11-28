@@ -3,6 +3,7 @@
 #      sharmory rm PATTERN    (testo letterale, non regex)
 
 cmd_rm() {
+  load_cmd check
   local file target ans new before after rc=0
   (( $# <= 1 )) || { echo "Uso: sharmory rm [PATTERN]" >&2; return 2; }
   file="$(sharmory_data_file)"
@@ -39,4 +40,3 @@ cmd_rm() {
   ( cmd_check "$file" ) || true
 }
 
-cmd_remove() { cmd_rm "$@"; }                   # alias: compatibilità col vecchio nome

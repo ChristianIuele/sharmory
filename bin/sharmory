@@ -10,15 +10,8 @@ export SHARMORY_ROOT
 # shellcheck source=../lib/common.sh
 source "$SHARMORY_ROOT/lib/common.sh"
 
-# Ogni lib/cmd_<nome>.sh definisce la funzione cmd_<nome>.
-# Aggiungere un comando = aggiungere un file: nessun case da modificare.
-for f in "$SHARMORY_ROOT"/lib/cmd_*.sh; do
-  # shellcheck source=/dev/null
-  source "$f"
-done
-
 cmd_help() {
-  cat <<'EOF'
+  cat <<'HELP'
 sharmory — shell armory
 
 Uso: sharmory <comando> [argomenti]
@@ -31,15 +24,14 @@ Uso: sharmory <comando> [argomenti]
   tags                  elenca i tag usati e quante volte
   check [-q] [FILE|-]   valida il file degli snippet
   help                  questo messaggio
-EOF
+HELP
   printf '\nFile dati: %s\n' "$(sharmory_data_file)"
 }
 
+# I comandi si caricano a richiesta (load_cmd): un file rotto non ferma gli altri.
 name="${1:-help}"
-shift || true                                   # senza argomenti shift fallirebbe sotto set -e
-fn="cmd_${name//-/_}"
-if declare -F "$fn" >/dev/null; then
-  "$fn" "$@"
-else
-  die "comando sconosciuto: $name (prova: sharmory help)"
-fi
+shift || true
+case "$name" in
+  help|-h|--help) cmd_help ;;
+  *)              load_cmd "$name"; "cmd_${name//-/_}" "$@" ;;
+esac

@@ -135,3 +135,17 @@ highlight_placeholders() {
   local esc=$'\033'
   sed -E "s/<[A-Za-z0-9_.-]+>/${esc}[1;33m&${esc}[0m/g"
 }
+
+# --- Caricamento dei comandi a richiesta --------------------------------------
+# lib/cmd_<nome>.sh definisce la funzione cmd_<nome> (i "-" del nome diventano "_").
+# Si carica SOLO il file del comando richiesto: un errore in un altro comando non
+# può più fermare questo. I comandi che ne usano altri lo chiamano: load_cmd check
+load_cmd() {
+  [[ "${1:-}" =~ ^[[:lower:]_][[:lower:][:digit:]_-]*$ ]] \
+    || die "comando non valido: '${1:-}' (prova: sharmory help)"
+  local fn="cmd_${1//-/_}" file="$SHARMORY_ROOT/lib/cmd_${1//-/_}.sh"
+  declare -F "$fn" >/dev/null && return 0            # già caricato
+  [[ -f "$file" ]] || die "comando sconosciuto: $1 (prova: sharmory help)"
+  # shellcheck source=/dev/null
+  source "$file"
+}

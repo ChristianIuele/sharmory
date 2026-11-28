@@ -1,6 +1,7 @@
 # lib/cmd_open.sh — apre l'intero file nell'editor; salva SOLO se la validazione passa
 
 cmd_open() {
+  load_cmd check
   local file editor work ans
   file="$(sharmory_data_file)"
   [[ -f "$file" ]] || die "file $file inesistente (crealo con: sharmory add)"

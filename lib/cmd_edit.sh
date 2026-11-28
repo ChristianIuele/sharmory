@@ -1,6 +1,7 @@
 # lib/cmd_edit.sh — modifica uno snippet esistente (titolo e comando precompilati)
 
 cmd_edit() {
+  load_cmd check
   local file old desc cmd newline ans new before after rc=0
   (( $# <= 1 )) || { echo "Uso: sharmory edit [PATTERN]" >&2; return 2; }
   [[ -t 0 ]] || die "edit richiede un terminale interattivo (per modifiche non interattive: sharmory open)"
